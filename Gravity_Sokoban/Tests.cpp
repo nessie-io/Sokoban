@@ -83,14 +83,6 @@ void runSelfChecks() {
     assert(!ruleTest.tryMovePlayer(Vector2D::right()));
     assert(ruleTest.getPlayer().getPosition() == Vector2D(2, 1));
 
-    // Placement tools
-    assert(ruleTest.placeTileAt(Vector2D(5, 2), Level::PlacementTool::Goal));
-    assert(ruleTest.isGoalAt(Vector2D(5, 2)));
-    assert(ruleTest.placeTileAt(Vector2D(1, 2), Level::PlacementTool::Box));
-    assert(ruleTest.getBoxAt(Vector2D(1, 2)) != nullptr);
-    assert(ruleTest.placeTileAt(Vector2D(6, 0), Level::PlacementTool::Door));
-    assert(ruleTest.getDoorAt(Vector2D(6, 0)) != nullptr);
-
     // Locked Door blocks player; unlocked Door advances Level 1 -> Level 2
     Level lockedCheck;
     assert(lockedCheck.loadFromAscii({
@@ -208,31 +200,6 @@ void runSelfChecks() {
     assert(!bushLift.isSolved());
     assert(bushLift.tryMovePlayer(Vector2D::right()));
     assert(bushLift.isSolved());
-
-    // Editor floor helpers + stair-pair cleanup + sequential Door targeting
-    Level editorTest;
-    assert(editorTest.loadFromAscii({"#####", "#@  #", "#####"}, 0, 0));
-    assert(editorTest.getFloorCount() == 1);
-    assert(editorTest.addFloorAbove());
-    assert(editorTest.getFloorCount() == 2 && editorTest.getViewFloor() == 1);
-    assert(editorTest.placeTileAt(Vector2D(3, 1), Level::PlacementTool::Floor));
-    assert(editorTest.setViewFloor(0));
-    assert(editorTest.placeTileAt(Vector2D(3, 1), Level::PlacementTool::StairsUp));
-    assert(editorTest.getBaseTile(Vector2D(3, 1)) == Level::TileType::StairsUp);
-    assert(editorTest.setViewFloor(1));
-    assert(editorTest.getBaseTile(Vector2D(3, 1)) == Level::TileType::StairsDown);
-    editorTest.syncViewToPlayer();
-    assert(editorTest.getViewFloor() == 0);
-    assert(editorTest.placeTileAt(Vector2D(3, 1), Level::PlacementTool::Floor));
-    assert(editorTest.setViewFloor(1));
-    assert(editorTest.getBaseTile(Vector2D(3, 1)) == Level::TileType::Floor);
-
-    Level lvl2DoorTest;
-    assert(lvl2DoorTest.loadLevel(2, 0));
-    assert(lvl2DoorTest.placeTileAt(Vector2D(1, 1), Level::PlacementTool::Door));
-    assert(lvl2DoorTest.getDoorAt(Vector2D(1, 1)) != nullptr);
-    assert(lvl2DoorTest.getDoorAt(Vector2D(1, 1))->getTargetLevel() == 3);
-    assert(lvl2DoorTest.getDoorAt(Vector2D(1, 1))->getTargetLayer() == 2);
 
     std::cout << "Level 1 ASCII preview (Z0, with Door 'D'):\n";
     level1.drawAsciiToConsole();

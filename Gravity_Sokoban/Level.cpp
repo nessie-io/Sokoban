@@ -196,30 +196,8 @@ int Level::floorCount() const { return static_cast<int>(floors.size()); }
 int Level::getFloorCount() const { return floorCount(); }
 int Level::getViewFloor() const { return viewFloor; }
 
-bool Level::setViewFloor(int floor) {
-    if (floor < 0 || floor >= floorCount()) {
-        return false;
-    }
-    viewFloor = floor;
-    return true;
-}
-
 void Level::syncViewToPlayer() {
     viewFloor = std::clamp(playerFloor(), 0, std::max(0, floorCount() - 1));
-}
-
-bool Level::addFloorAbove() {
-    if (floorCount() >= 6) {
-        statusMessage = "Maximum of 6 floors reached.";
-        return false;
-    }
-    floors.emplace_back(static_cast<std::size_t>(height),
-                        std::vector<TileType>(static_cast<std::size_t>(width), TileType::Empty));
-    viewFloor = floorCount() - 1;
-    statusMessage = "Added empty floor " + std::to_string(viewFloor + 1) +
-                    ". Place Floor tiles (2) to build it, stairs 7/8 to connect it.";
-    undoStack.clear();
-    return true;
 }
 
 bool Level::isInsideBounds(const Vector2D& pos) const {
@@ -312,39 +290,6 @@ const Door* Level::getDoorAt(const Vector2D& pos) const {
         }
     }
     return nullptr;
-}
-
-void Level::removeBoxAt(const Vector2D& pos, int floor) {
-    boxes.erase(
-        std::remove_if(boxes.begin(), boxes.end(),
-                       [&](const std::unique_ptr<Box>& b) {
-                           return b->getLayer() == floor && b->getPosition() == pos;
-                       }),
-        boxes.end());
-}
-
-void Level::removeDoorAt(const Vector2D& pos, int floor) {
-    doors.erase(
-        std::remove_if(doors.begin(), doors.end(),
-                       [&](const std::unique_ptr<Door>& d) {
-                           return d->getLayer() == floor && d->getPosition() == pos;
-                       }),
-        doors.end());
-}
-
-// [FIX] When a StairsUp/StairsDown tile is overwritten or cleared, reset its
-// matching partner stair on the adjacent floor to Floor so no dead stair remains.
-void Level::clearPairedStairAt(int floor, const Vector2D& pos) {
-    const TileType cur = tileAt(floor, pos);
-    const std::size_t gx = static_cast<std::size_t>(pos.getx());
-    const std::size_t gy = static_cast<std::size_t>(pos.gety());
-    if (cur == TileType::StairsUp && floor + 1 < floorCount() &&
-        tileAt(floor + 1, pos) == TileType::StairsDown) {
-        floors[static_cast<std::size_t>(floor + 1)][gy][gx] = TileType::Floor;
-    } else if (cur == TileType::StairsDown && floor - 1 >= 0 &&
-               tileAt(floor - 1, pos) == TileType::StairsUp) {
-        floors[static_cast<std::size_t>(floor - 1)][gy][gx] = TileType::Floor;
-    }
 }
 
 void Level::refreshDoors() {
@@ -646,168 +591,7 @@ bool Level::undoMove() {
     return true;
 }
 
-bool Level::placeTileAt(const Vector2D& gridPos, PlacementTool tool) {
-    if (!isInsideBounds(gridPos) || floorCount() == 0) {
-        return false;
-    }
-
-    const int f = viewFloor;
-    const std::size_t gx = static_cast<std::size_t>(gridPos.getx());
-    const std::size_t gy = static_cast<std::size_t>(gridPos.gety());
-    TileType& tile = floors[static_cast<std::size_t>(f)][gy][gx];
-    const bool playerHere = (player.getLayer() == f && player.getPosition() == gridPos);
-    const bool boxHere = (boxAtFloor(gridPos, f) != nullptr);
-    const bool doorHere = (findDoorMutable(gridPos, f) != nullptr);
-
-    switch (tool) {
-        case PlacementTool::Wall:
-            if (playerHere) {
-                statusMessage = "Cannot place a wall on top of the player.";
-                return false;
-            }
-            removeBoxAt(gridPos, f);
-            removeDoorAt(gridPos, f);
-            clearPairedStairAt(f, gridPos);
-            tile = TileType::WallTile;
-            rebuildWallObjects();
-            statusMessage = "Placed Wall (Sprite 1).";
-            break;
-
-        case PlacementTool::Floor:
-            removeBoxAt(gridPos, f);
-            removeDoorAt(gridPos, f);
-            clearPairedStairAt(f, gridPos);
-            tile = TileType::Floor;
-            rebuildWallObjects();
-            statusMessage = "Placed Floor (Sprite 2).";
-            break;
-
-        case PlacementTool::Goal:
-            removeDoorAt(gridPos, f);
-            clearPairedStairAt(f, gridPos);
-            tile = TileType::Goal;
-            rebuildWallObjects();
-            statusMessage = "Placed Box Target Pad (3rd Sprite).";
-            break;
-
-        case PlacementTool::Box:
-            if (tile == TileType::WallTile || doorHere) {
-                statusMessage = "Clear the wall/door first before placing a box.";
-                return false;
-            }
-            if (tile == TileType::StairsUp || tile == TileType::StairsDown ||
-                tile == TileType::Hole || tile == TileType::LiftPad) {
-                statusMessage = "Boxes cannot sit on stairs, holes or lift pads.";
-                return false;
-            }
-            if (playerHere) {
-                statusMessage = "Cannot place a box on top of the player.";
-                return false;
-            }
-            if (boxHere) {
-                statusMessage = "A box is already on this tile.";
-                return false;
-            }
-            if (tile == TileType::Empty) {
-                tile = TileType::Floor;
-            }
-            boxes.push_back(std::make_unique<Box>(gridPos, f, "wood", 1));
-            statusMessage = "Placed Box (Sprite 4).";
-            break;
-
-        case PlacementTool::Player:
-            if (isSolidTile(f, gridPos) || boxHere || doorHere || tile == TileType::Hole) {
-                statusMessage = "Player must be placed on an open Floor or Target tile.";
-                return false;
-            }
-            player.setPosition(gridPos);
-            player.setLayer(f);
-            statusMessage = "Moved Player spawn (floor " + std::to_string(f + 1) + ").";
-            break;
-
-        case PlacementTool::Door:
-            if (playerHere || boxHere) {
-                statusMessage = "Clear player/box before placing a Door.";
-                return false;
-            }
-            removeDoorAt(gridPos, f);
-            clearPairedStairAt(f, gridPos);
-            tile = TileType::Floor;
-            rebuildWallObjects();
-            {
-                // [FIX] Compute sequential next level and Z-layer (1->2->...->5->1)
-                // instead of hardcoding Level 1 <-> Level 2.
-                const int nextLvl = (currentLevelNumber < getTotalLevels()) ? (currentLevelNumber + 1) : 1;
-                const int nextZ = (currentLevelNumber < getTotalLevels()) ? (activeZLayer + 1) : 0;
-                doors.push_back(std::make_unique<Door>(gridPos, f, nextLvl, nextZ));
-            }
-            statusMessage = "Placed gate Door (unlocks when every floor's targets are filled).";
-            break;
-
-        case PlacementTool::StairsUp:
-        case PlacementTool::StairsDown: {
-            const int delta = (tool == PlacementTool::StairsUp) ? 1 : -1;
-            const int other = f + delta;
-            if (other < 0 || other >= floorCount()) {
-                statusMessage = (delta > 0)
-                                    ? "No floor above. Press = to add a floor on top."
-                                    : "Already on the ground floor - nothing below.";
-                return false;
-            }
-            if (playerHere || boxHere || boxAtFloor(gridPos, other) != nullptr) {
-                statusMessage = "Clear boxes/player from both ends of the stairs first.";
-                return false;
-            }
-            removeDoorAt(gridPos, f);
-            removeDoorAt(gridPos, other);
-            clearPairedStairAt(f, gridPos);
-            clearPairedStairAt(other, gridPos);
-            tile = (delta > 0) ? TileType::StairsUp : TileType::StairsDown;
-            floors[static_cast<std::size_t>(other)][gy][gx] =
-                (delta > 0) ? TileType::StairsDown : TileType::StairsUp;
-            rebuildWallObjects();
-            statusMessage = "Placed stairs (matching stairs added on floor " + std::to_string(other + 1) + ").";
-            break;
-        }
-
-        case PlacementTool::Hole:
-        case PlacementTool::LiftPad: {
-            const bool isHole = (tool == PlacementTool::Hole);
-            const int other = isHole ? f - 1 : f + 1;
-            if (other < 0 || other >= floorCount()) {
-                statusMessage = isHole ? "A hole needs a floor below it."
-                                       : "A lift pad needs a floor above it (press = to add one).";
-                return false;
-            }
-            // [FIX] Ensure the adjacent floor cell is not void/wall so boxes pushed into
-            // a Hole or LiftPad have a valid landing surface.
-            if (isSolidTile(other, gridPos)) {
-                statusMessage = isHole ? "Tile below is wall or void - place Floor below first."
-                                       : "Tile above is wall or void - place Floor above first.";
-                return false;
-            }
-            if (playerHere || boxHere) {
-                statusMessage = "Clear the player/box first.";
-                return false;
-            }
-            removeDoorAt(gridPos, f);
-            clearPairedStairAt(f, gridPos);
-            tile = isHole ? TileType::Hole : TileType::LiftPad;
-            rebuildWallObjects();
-            statusMessage = isHole ? "Placed Hole: boxes pushed in fall to the floor below."
-                                   : "Placed Lift Pad: boxes pushed on launch to the floor above.";
-            break;
-        }
-    }
-
-    refreshDoors();
-    undoStack.clear();
-    return true;
-}
-
-bool Level::clearTileAt(const Vector2D& gridPos) {
-    return placeTileAt(gridPos, PlacementTool::Floor);
-}
+// [REMOVED] Removed Place Menu / editor tile-placement implementation (placeTileAt, clearTileAt).
 
 // One gate for the whole stack: every goal on every floor needs a box.
 bool Level::isSolved() const {
@@ -921,8 +705,7 @@ std::string Level::getStateKey() const {
 void Level::render(sf::RenderTarget& target,
                    const SpriteAssets& assets,
                    sf::Vector2f boardOrigin,
-                   float tileSize,
-                   bool showGridOverlay) const {
+                   float tileSize) const {
     if (!assets.isLoaded()) {
         return;
     }
@@ -1038,15 +821,6 @@ void Level::render(sf::RenderTarget& target,
                 }
             } else {
                 SpriteAssets::drawScaledSprite(target, assets.getFloorTexture(), cellPos, {tileSize, tileSize});
-            }
-
-            if (showGridOverlay) {
-                sf::RectangleShape cellOutline({tileSize, tileSize});
-                cellOutline.setPosition(cellPos);
-                cellOutline.setFillColor(sf::Color::Transparent);
-                cellOutline.setOutlineThickness(1.f);
-                cellOutline.setOutlineColor(sf::Color(255, 255, 255, 45));
-                target.draw(cellOutline);
             }
         }
     }

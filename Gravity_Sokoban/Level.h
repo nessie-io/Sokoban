@@ -47,19 +47,6 @@ public:
         LiftPad
     };
 
-    enum class PlacementTool {
-        Wall = 0,
-        Floor = 1,
-        Goal = 2,
-        Box = 3,
-        Player = 4,
-        Door = 5,
-        StairsUp = 6,
-        StairsDown = 7,
-        Hole = 8,
-        LiftPad = 9
-    };
-
 private:
     struct MoveSnapshot {
         Vector2D playerPos;
@@ -96,10 +83,6 @@ private:
     const Box* boxAtFloor(const Vector2D& pos, int floor) const;
     Box* findBoxMutable(const Vector2D& pos, int floor);
     Door* findDoorMutable(const Vector2D& pos, int floor);
-    void removeBoxAt(const Vector2D& pos, int floor);
-    void removeDoorAt(const Vector2D& pos, int floor);
-    // [FIX] Cleans up the partner stair on floor +/- 1 when replacing or clearing a stair tile.
-    void clearPairedStairAt(int floor, const Vector2D& pos);
     void refreshDoors();
     MoveSnapshot makeSnapshot() const;
     bool useStairs(const Vector2D& stairPos, int delta);
@@ -134,15 +117,10 @@ public:
     void enterDoor(const Door& door);
     bool undoMove();
 
-    bool placeTileAt(const Vector2D& gridPos, PlacementTool tool);
-    bool clearTileAt(const Vector2D& gridPos);
-
     // Floors / Z-axis
     int getFloorCount() const;
     int getViewFloor() const;
-    bool setViewFloor(int floor);      // editor: look at / edit another floor
-    void syncViewToPlayer();           // snap the view back to the player's floor
-    bool addFloorAbove();              // editor: append an empty (void) floor on top
+    void syncViewToPlayer();
     int getGoalCountOnFloor(int floor) const;
     int getBoxesOnGoalOnFloor(int floor) const;
 
@@ -169,8 +147,7 @@ public:
     void render(sf::RenderTarget& target,
                 const SpriteAssets& assets,
                 sf::Vector2f boardOrigin,
-                float tileSize,
-                bool showGridOverlay) const;
+                float tileSize) const;
     void drawAsciiToConsole() const;
 };
 
