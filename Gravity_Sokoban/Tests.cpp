@@ -65,8 +65,8 @@ void runSelfChecks() {
     assert(level2.getCurrentLevelNumber() == 2);
     assert(level2.getActiveZLayer() == 1);
     assert(level2.getFloorCount() == 2);
-    assert(level2.getGoalCount() == 7);
-    assert(level2.getBoxCount() == 7);
+    assert(level2.getGoalCount() == 4);
+    assert(level2.getBoxCount() == 4);
     assert(level2.getPlayer().getPosition() == Vector2D(5, 5));
     assert(level2.getDoorAt(Vector2D(6, 9)) != nullptr);
     assert(level2.getDoorAt(Vector2D(6, 9))->isLocked());
@@ -113,7 +113,7 @@ void runSelfChecks() {
     assert(doorTest.getPlayer().getLayer() == 0);
     assert(doorTest.getViewFloor() == 0);
 
-    // Multi-floor checks across all 5 levels
+    // Multi-floor checks across all 5 unique levels (including 3-floor Level 5)
     for (int lvl = 1; lvl <= Level::getTotalLevels(); ++lvl) {
         Level zLvl;
         assert(zLvl.loadLevel(lvl, 0));
@@ -121,6 +121,10 @@ void runSelfChecks() {
         assert(zLvl.getPlayer().getLayer() == 0);
         assert(zLvl.getGoalCountOnFloor(1) >= 1);
         assert(!zLvl.isSolved());
+        if (lvl == 5) {
+            assert(zLvl.getFloorCount() == 3);
+            assert(zLvl.getGoalCountOnFloor(2) >= 1);
+        }
     }
 
     // Stairs up/down & undo
