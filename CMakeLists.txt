@@ -7,19 +7,18 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SFML 3 COMPONENTS Graphics Window System REQUIRED)
 
-# UPDATED EXECUTABLE SOURCES TO INCLUDE DOOR CLASS FOR Z-AXIS LEVEL TRANSITIONS
-# How & Why:
-# Added Door.cpp alongside SpriteAssets.cpp, Player.cpp, and Level.cpp so
-# the locked/unlocked door object linking Level 1 (Z0) and Level 2 (Z1) is
-# compiled and linked into Gravity_Sokoban.
+# [SIMPLIFIED] Added LevelData.cpp (ASCII maps) and Tests.cpp (self-checks)
+# alongside core OOP classes so main.cpp and Level.cpp remain concise.
 add_executable(Gravity_Sokoban
     Gravity_Sokoban/main.cpp
+    Gravity_Sokoban/Tests.cpp
     Gravity_Sokoban/Vector2D.cpp
     Gravity_Sokoban/BoardObject.cpp
     Gravity_Sokoban/Wall.cpp
     Gravity_Sokoban/Box.cpp
     Gravity_Sokoban/Player.cpp
     Gravity_Sokoban/Door.cpp
+    Gravity_Sokoban/LevelData.cpp
     Gravity_Sokoban/Level.cpp
     Gravity_Sokoban/SpriteAssets.cpp
 )
@@ -36,4 +35,15 @@ target_link_libraries(Gravity_Sokoban PRIVATE
 
 if(MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(Gravity_Sokoban PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Copy required SFML/MinGW runtime DLLs next to Gravity_Sokoban.exe on Windows
+# so the executable runs directly without manually editing PATH.
+if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL "3.21")
+    add_custom_command(TARGET Gravity_Sokoban POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_RUNTIME_DLLS:Gravity_Sokoban>
+            $<TARGET_FILE_DIR:Gravity_Sokoban>
+        COMMAND_EXPAND_LISTS
+    )
 endif()

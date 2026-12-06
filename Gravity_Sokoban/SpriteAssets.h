@@ -5,13 +5,8 @@
 #include <filesystem>
 #include <string>
 
-// ADDED SPRITE ASSETS MANAGER FOR LOADING AND SLICING USER-PROVIDED IMAGES
-// Why: The user provided a 6-sprite horizontal sprite sheet (.jpg) and a second
-// character image (.jpg) on white backgrounds. SFML cannot directly remove white
-// JPEG backgrounds with a single texture load, so this class loads the source
-// images into sf::Image, crops each sprite by its exact pixel bounding box,
-// strips connected white border pixels into transparent alpha for overlays
-// (boxes and characters), and uploads each sprite into its own sf::Texture.
+// [SIMPLIFIED] Loads pre-extracted transparent PNG sprites directly instead of
+// slicing and flood-filling JPG sheets on every startup.
 class SpriteAssets {
 private:
     sf::Texture wallTexture;
@@ -21,10 +16,6 @@ private:
     sf::Texture boxOnGoalTexture;
     sf::Texture playerBoyTexture;
     sf::Texture playerGirlTexture;
-    // [ITERATION 5 - OBSTACLE SPRITES]
-    // Why: Adds textures for Water, Lava, Bush tiles and their matching box
-    // interaction states (wet box, burning box, bush-tangled box).
-    // How: Cropped from the 3 newly added JPG sprite sheets via loadTextureFromRegion().
     sf::Texture waterTexture;
     sf::Texture lavaTexture;
     sf::Texture bushTexture;
@@ -35,18 +26,8 @@ private:
     bool loaded;
     bool fontLoaded;
 
-    static std::filesystem::path resolveAssetPath(const std::string& filename);
-    // [FIX] Added optional stripWoodBorder flag so overlay sprites (bushes, wet crate)
-    // can remove baked-in brown wood floor borders in addition to white JPEG margins.
-    static sf::Image extractSpriteImage(const sf::Image& source,
-                                        const sf::IntRect& region,
-                                        bool removeWhiteBackground,
-                                        bool stripWoodBorder = false);
-    static bool loadTextureFromRegion(sf::Texture& target,
-                                      const sf::Image& source,
-                                      const sf::IntRect& region,
-                                      bool removeWhiteBackground,
-                                      bool stripWoodBorder = false);
+    static std::filesystem::path resolveSpritePath(const std::string& filename);
+    static bool loadTextureFile(sf::Texture& target, const std::string& filename);
 
 public:
     SpriteAssets();

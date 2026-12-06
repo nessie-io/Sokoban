@@ -1,4 +1,5 @@
 #include "Level.h"
+#include "LevelData.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -32,156 +33,13 @@ Level::Level()
       moveCount(0),
       statusMessage("Ready") {}
 
-namespace {
-
-// Legend: '#' wall, '.' goal, '~' water, 'L' lava, 'B' bush, 'D' door, '$' box,
-// '@' player, '^' stairs up, 'v' stairs down, 'H' hole (drops box down),
-// 'P' lift pad (launches box up), '_' void.
-static const std::vector<std::vector<std::string>>& levelData(int levelNumber) {
-    static const std::vector<std::vector<std::vector<std::string>>> data = {
-        { // Level 1
-            { // floor 0
-                "###D###############",
-                "#..  #       #   ^#",
-                "#..  # $$    # .  #",
-                "#    #   ###      #",
-                "#        #   # $ P#",
-                "#    #       #    #",
-                "###  #  #    ######",
-                "# $    @  $  #_____",
-                "#   ##  #    #_____",
-                "##############_____",
-            },
-            { // floor 1
-                "_____________######",
-                "_____________#   v#",
-                "_____________# H$ #",
-                "_____________#    #",
-                "_____________#   .#",
-                "_____________#    #",
-                "_____________######",
-                "___________________",
-                "___________________",
-                "___________________",
-            },
-        },
-        { // Level 2
-            { // floor 0
-                "#################",
-                "#   #      #   ^#",
-                "# $  $  .. # .  #",
-                "#  ### ###      #",
-                "#  #   #.  # $BP#",
-                "#  $ @ $ . #    #",
-                "#  # B #  L######",
-                "#   $   .  #_____",
-                "#          #_____",
-                "######D#####_____",
-            },
-            { // floor 1
-                "___________######",
-                "___________#   v#",
-                "___________# H$ #",
-                "___________#    #",
-                "___________#   .#",
-                "___________#    #",
-                "___________######",
-                "_________________",
-                "_________________",
-                "_________________",
-            },
-        },
-        { // Level 3
-            { // floor 0
-                "#################",
-                "#..  #     #   ^#",
-                "#..  # $ $ #    #",
-                "#    ~       .  #",
-                "### ### #  # $ P#",
-                "#   #   $  #    #",
-                "# $ @      ######",
-                "#   #  ~ L #_____",
-                "#   #      #_____",
-                "#####D######_____",
-            },
-            { // floor 1
-                "___________######",
-                "___________#   v#",
-                "___________#    #",
-                "___________# H~ #",
-                "___________#  $.#",
-                "___________#    #",
-                "___________######",
-                "_________________",
-                "_________________",
-                "_________________",
-            },
-        },
-        { // Level 4
-            { // floor 0
-                "#################",
-                "#.. #      #   ^#",
-                "#.. # $  $ #    #",
-                "#   #  ###    L #",
-                "#   ~   B  # .  #",
-                "#     #    # $ P#",
-                "#  $  @  L ######",
-                "#   B  $   #_____",
-                "#          #_____",
-                "#####D######_____",
-            },
-            { // floor 1
-                "___________######",
-                "___________#   v#",
-                "___________# $  #",
-                "___________# B  #",
-                "___________# H  #",
-                "___________#   .#",
-                "___________######",
-                "_________________",
-                "_________________",
-                "_________________",
-            },
-        },
-        { // Level 5
-            { // floor 0
-                "##################",
-                "#.. #      .#   ^#",
-                "# . # $$   .# L  #",
-                "#   #  B ##   .  #",
-                "#        L  # $BP#",
-                "#   ~  #    #    #",
-                "# $ @  B  $ ######",
-                "#   # ~ $ L #_____",
-                "#           #_____",
-                "######D######_____",
-            },
-            { // floor 1
-                "____________######",
-                "____________#   v#",
-                "____________#    #",
-                "____________# H~ #",
-                "____________#  $.#",
-                "____________#    #",
-                "____________######",
-                "__________________",
-                "__________________",
-                "__________________",
-            },
-        },
-    };
-    const int idx = std::clamp(levelNumber, 1, static_cast<int>(data.size())) - 1;
-    return data[static_cast<std::size_t>(idx)];
-}
-
-} // namespace
-
+// [SIMPLIFIED] Built-in multi-floor maps live in LevelData.cpp.
 std::vector<std::vector<std::string>> Level::getLevelFloors(int levelNumber) {
-    return levelData(levelNumber);
+    return getBuiltinLevelFloors(levelNumber);
 }
 
 std::vector<std::string> Level::getLevelAscii(int levelNumber) {
-    return levelData(levelNumber).front();
+    return getBuiltinLevelFloors(levelNumber).front();
 }
 
 bool Level::loadLevel(int levelNumber, int characterVariant) {
@@ -1089,7 +947,10 @@ void Level::render(sf::RenderTarget& target,
             } else if (tile == TileType::Goal) {
                 SpriteAssets::drawScaledSprite(target, assets.getGoalTexture(), cellPos, {tileSize, tileSize});
             } else if (tile == TileType::Water) {
-                SpriteAssets::drawScaledSprite(target, assets.getWaterTexture(), cellPos, {tileSize, tileSize});
+                // [FIX] Draw wood floor beneath the transparent water puddle sprite so
+                // water blends seamlessly with the rest of the board.
+                SpriteAssets::drawScaledSprite(target, assets.getFloorTexture(), cellPos, {tileSize, tileSize});
+                SpriteAssets::drawScaledSprite(target, assets.getWaterTexture(), cellPos, {tileSize, tileSize}, true);
             } else if (tile == TileType::Lava) {
                 SpriteAssets::drawScaledSprite(target, assets.getLavaTexture(), cellPos, {tileSize, tileSize});
             } else if (tile == TileType::Bush) {
