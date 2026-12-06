@@ -1,0 +1,13 @@
+# CMake / Ninja build directories
+build/
+build-win/
+build-wsl/
+CMakeUserPresets.json
+
+# Compiled binaries and objects
+*.exe
+*.o
+*.obj
+
+# Windows Zone.Identifier sidecar files
+*Zone.Identifier
