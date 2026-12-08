@@ -2,25 +2,15 @@
 #include <cmath>
 #include <cstdlib>
 
+// Author: Farooq
 Vector2D::Vector2D() : x(0), y(0) {}
 
 Vector2D::Vector2D(int x1, int y1) : x(x1), y(y1) {}
 
-int Vector2D::getx() const {
-    return x;
-}
-
-int Vector2D::gety() const {
-    return y;
-}
-
-void Vector2D::setx(int newX) {
-    x = newX;
-}
-
-void Vector2D::sety(int newY) {
-    y = newY;
-}
+int Vector2D::getx() const { return x; }
+int Vector2D::gety() const { return y; }
+void Vector2D::setx(int newX) { x = newX; }
+void Vector2D::sety(int newY) { y = newY; }
 
 Vector2D Vector2D::operator+(const Vector2D& other) const {
     return Vector2D(x + other.x, y + other.y);
@@ -53,6 +43,7 @@ bool Vector2D::operator!=(const Vector2D& other) const {
 Vector2D Vector2D::scale(int factor) const {
     return Vector2D(x * factor, y * factor);
 }
+
 Vector2D Vector2D::scale(double factor) const {
     return Vector2D(static_cast<int>(std::lround(x * factor)),
                     static_cast<int>(std::lround(y * factor)));
@@ -61,19 +52,17 @@ Vector2D Vector2D::scale(double factor) const {
 int Vector2D::distanceTo(const Vector2D& other) const {
     return std::abs(x - other.x) + std::abs(y - other.y);
 }
+
 int Vector2D::distanceTo(int otherX, int otherY) const {
     return std::abs(x - otherX) + std::abs(y - otherY);
 }
 
 Vector2D Vector2D::left()     { return Vector2D(-1, 0); }
 Vector2D Vector2D::right()    { return Vector2D(1, 0); }
-Vector2D Vector2D::forward()  { return Vector2D(0, -1); }  // up on screen
-Vector2D Vector2D::backward() { return Vector2D(0, 1); }   // down on screen
+Vector2D Vector2D::forward()  { return Vector2D(0, -1); }
+Vector2D Vector2D::backward() { return Vector2D(0, 1); }
 
 std::ostream& operator<<(std::ostream& os, const Vector2D& v) {
     os << "(" << v.x << ", " << v.y << ")";
     return os;
 }
-
-
-

@@ -3,14 +3,7 @@
 
 #include "BoardObject.h"
 
-// ADDED PLAYER CLASS INHERITING FROM BOARDOBJECT
-// How & Why:
-// BoardObject.h originally forward-declared `class Player;` for OnInteract()
-// and polymorphism. Player inherits from BoardObject with isSolid=true and
-// isMovable=true, stores the pending movement direction so Box::OnInteract()
-// knows which way the player is pushing, and tracks which character sprite
-// (0 = purple-hoodie boy from sheet sprite 6, 1 = ponytail girl from image 1)
-// was chosen in the menu.
+// Author: Farooq
 class Player : public BoardObject {
 private:
     Vector2D pendingMoveDirection;

@@ -1,32 +1,17 @@
 #include "SpriteAssets.h"
 
 #include <algorithm>
-#include <array>
 #include <iostream>
 
-// [SIMPLIFIED] Loads clean transparent PNG sprites from Gravity_Sokoban/sprites/
-// directly via sf::Texture::loadFromFile(), replacing runtime JPG slicing + BFS.
+using namespace std;
+
+// Author: Nisma
 SpriteAssets::SpriteAssets() : loaded(false), fontLoaded(false) {}
 
-std::filesystem::path SpriteAssets::resolveSpritePath(const std::string& filename) {
-    const std::array<std::filesystem::path, 3> candidates = {
-        std::filesystem::path("Gravity_Sokoban") / "sprites" / filename,
-        std::filesystem::path("sprites") / filename,
-        std::filesystem::path("..") / "Gravity_Sokoban" / "sprites" / filename
-    };
-
-    for (const auto& path : candidates) {
-        if (std::filesystem::exists(path)) {
-            return path;
-        }
-    }
-    return candidates[0];
-}
-
-bool SpriteAssets::loadTextureFile(sf::Texture& target, const std::string& filename) {
-    const std::filesystem::path path = resolveSpritePath(filename);
+bool SpriteAssets::loadTextureFile(sf::Texture& target, const string& filename) {
+    const filesystem::path path = filesystem::path("Gravity_Sokoban") / "sprites" / filename;
     if (!target.loadFromFile(path)) {
-        std::cerr << "Failed to load sprite: " << path << "\n";
+        cerr << "Failed to load sprite: " << path << "\n";
         return false;
     }
     target.setSmooth(true);
@@ -35,29 +20,29 @@ bool SpriteAssets::loadTextureFile(sf::Texture& target, const std::string& filen
 
 bool SpriteAssets::loadAll() {
     bool ok = true;
-    ok &= loadTextureFile(wallTexture,       "wall.png");
-    ok &= loadTextureFile(floorTexture,      "floor.png");
-    ok &= loadTextureFile(goalTexture,       "goal.png");
-    ok &= loadTextureFile(boxTexture,        "box.png");
-    ok &= loadTextureFile(boxOnGoalTexture,  "box_on_goal.png");
-    ok &= loadTextureFile(playerBoyTexture,  "player_boy.png");
-    ok &= loadTextureFile(playerGirlTexture, "player_girl.png");
-    ok &= loadTextureFile(waterTexture,      "water.png");
-    ok &= loadTextureFile(lavaTexture,       "lava.png");
-    ok &= loadTextureFile(bushTexture,       "bush.png");
-    ok &= loadTextureFile(boxWaterTexture,   "box_water.png");
-    ok &= loadTextureFile(boxLavaTexture,    "box_lava.png");
-    ok &= loadTextureFile(boxBushTexture,    "box_bush.png");
+    if (!loadTextureFile(wallTexture,       "wall.png"))        ok = false;
+    if (!loadTextureFile(floorTexture,      "floor.png"))       ok = false;
+    if (!loadTextureFile(goalTexture,       "goal.png"))        ok = false;
+    if (!loadTextureFile(boxTexture,        "box.png"))         ok = false;
+    if (!loadTextureFile(boxOnGoalTexture,  "box_on_goal.png")) ok = false;
+    if (!loadTextureFile(playerBoyTexture,  "player_boy.png"))  ok = false;
+    if (!loadTextureFile(playerGirlTexture, "player_girl.png")) ok = false;
+    if (!loadTextureFile(waterTexture,      "water.png"))       ok = false;
+    if (!loadTextureFile(lavaTexture,       "lava.png"))        ok = false;
+    if (!loadTextureFile(bushTexture,       "bush.png"))        ok = false;
+    if (!loadTextureFile(boxWaterTexture,   "box_water.png"))   ok = false;
+    if (!loadTextureFile(boxLavaTexture,    "box_lava.png"))    ok = false;
+    if (!loadTextureFile(boxBushTexture,    "box_bush.png"))    ok = false;
     loaded = ok;
 
-    const std::array<std::string, 3> fontCandidates = {
+    const string fontCandidates[3] = {
         "C:/Windows/Fonts/segoeui.ttf",
         "C:/Windows/Fonts/arial.ttf",
         "C:/Windows/Fonts/consola.ttf"
     };
     fontLoaded = false;
     for (const auto& fp : fontCandidates) {
-        if (std::filesystem::exists(fp) && uiFont.openFromFile(fp)) {
+        if (filesystem::exists(fp) && uiFont.openFromFile(fp)) {
             fontLoaded = true;
             break;
         }
@@ -100,7 +85,7 @@ void SpriteAssets::drawScaledSprite(sf::RenderTarget& target,
     float scaleY = targetSize.y / static_cast<float>(texSize.y);
 
     if (preserveAspectRatio) {
-        const float uniformScale = std::min(scaleX, scaleY);
+        const float uniformScale = min(scaleX, scaleY);
         scaleX = uniformScale;
         scaleY = uniformScale;
         const float drawnW = static_cast<float>(texSize.x) * uniformScale;

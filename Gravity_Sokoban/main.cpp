@@ -1,14 +1,18 @@
 #include <SFML/Graphics.hpp>
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <iostream>
 #include <string>
 
 #include "Level.h"
+#include "SoundManager.h"
 #include "SpriteAssets.h"
 #include "Tests.h"
 #include "Vector2D.h"
+
+using namespace std;
+
+// Author: Nisma and Farooq
 
 namespace {
 
@@ -20,14 +24,10 @@ enum class ScreenState {
     Playing
 };
 
-struct UiButton {
-    sf::FloatRect bounds;
-    std::string label;
-};
-
+// Author: Nisma
 void drawTextSafe(sf::RenderTarget& target,
                   const SpriteAssets& assets,
-                  const std::string& text,
+                  const string& text,
                   sf::Vector2f pos,
                   unsigned int size,
                   sf::Color color = sf::Color::White) {
@@ -40,30 +40,33 @@ void drawTextSafe(sf::RenderTarget& target,
     target.draw(label);
 }
 
+// Author: Nisma
 void drawButton(sf::RenderTarget& target,
                 const SpriteAssets& assets,
-                const UiButton& button,
+                const sf::FloatRect& bounds,
+                const string& label,
                 sf::Color fill,
                 sf::Color outline,
                 unsigned int fontSize = 18) {
-    sf::RectangleShape rect(button.bounds.size);
-    rect.setPosition(button.bounds.position);
+    sf::RectangleShape rect(bounds.size);
+    rect.setPosition(bounds.position);
     rect.setFillColor(fill);
     rect.setOutlineThickness(2.f);
     rect.setOutlineColor(outline);
     target.draw(rect);
 
     if (assets.hasFont()) {
-        sf::Text txt(assets.getFont(), button.label, fontSize);
+        sf::Text txt(assets.getFont(), label, fontSize);
         const sf::FloatRect tb = txt.getLocalBounds();
-        const float tx = button.bounds.position.x + (button.bounds.size.x - tb.size.x) * 0.5f - tb.position.x;
-        const float ty = button.bounds.position.y + (button.bounds.size.y - tb.size.y) * 0.5f - tb.position.y;
+        const float tx = bounds.position.x + (bounds.size.x - tb.size.x) * 0.5f - tb.position.x;
+        const float ty = bounds.position.y + (bounds.size.y - tb.size.y) * 0.5f - tb.position.y;
         txt.setPosition({tx, ty});
         txt.setFillColor(sf::Color::White);
         target.draw(txt);
     }
 }
 
+// Author: Farooq
 sf::FloatRect getCharCardBounds(int index) {
     const float cardW = 140.f;
     const float cardH = 145.f;
@@ -77,9 +80,9 @@ void computeBoardLayout(const Level& level, float& tileSize, sf::Vector2f& origi
     const float bottomReserved = 42.f;
     const float availW = static_cast<float>(WINDOW_W) - 48.f;
     const float availH = static_cast<float>(WINDOW_H) - topReserved - bottomReserved;
-    const float maxTileW = availW / static_cast<float>(std::max(1, level.getWidth()));
-    const float maxTileH = availH / static_cast<float>(std::max(1, level.getHeight()));
-    tileSize = std::clamp(std::floor(std::min(maxTileW, maxTileH)), 24.f, 56.f);
+    const float maxTileW = availW / static_cast<float>(max(1, level.getWidth()));
+    const float maxTileH = availH / static_cast<float>(max(1, level.getHeight()));
+    tileSize = clamp(floor(min(maxTileW, maxTileH)), 24.f, 56.f);
 
     const float boardW = tileSize * static_cast<float>(level.getWidth());
     const float boardH = tileSize * static_cast<float>(level.getHeight());
@@ -87,25 +90,53 @@ void computeBoardLayout(const Level& level, float& tileSize, sf::Vector2f& origi
     origin.y = topReserved + (availH - boardH) * 0.5f;
 }
 
-struct AppState {
-    Level level;
-    ScreenState screen = ScreenState::MainMenu;
-    int selectedCharacter = 0;
-    int selectedStartLevel = 1;
-};
+// Author: Nisma
+void playSoundForEvent(SoundManager& sounds, Level::SoundEvent event) {
+    switch (event) {
+        case Level::SoundEvent::GoalPlaced:
+        case Level::SoundEvent::DoorUnlocked:
+        case Level::SoundEvent::StairsUsed:
+            sounds.playEffect(SoundManager::Effect::GoalChime);
+            break;
+        case Level::SoundEvent::DoorEntered:
+            sounds.playEffect(SoundManager::Effect::Teleport);
+            break;
+        case Level::SoundEvent::HoleDrop:
+            sounds.playEffect(SoundManager::Effect::HoleDrop);
+            break;
+        case Level::SoundEvent::LavaBurn:
+            sounds.playEffect(SoundManager::Effect::Lava);
+            break;
+        case Level::SoundEvent::WaterSplash:
+            sounds.playEffect(SoundManager::Effect::Water);
+            break;
+        case Level::SoundEvent::LiftPad:
+            sounds.playEffect(SoundManager::Effect::LiftJump);
+            break;
+        case Level::SoundEvent::DoorLocked:
+        case Level::SoundEvent::None:
+        default:
+            break;
+    }
+}
 
-void handleKeyPressed(const sf::Event::KeyPressed& key, sf::RenderWindow& window, AppState& app) {
-    if (app.screen == ScreenState::MainMenu) {
+// Author: Farooq
+void handleKeyPressed(const sf::Event::KeyPressed& key,
+                      sf::RenderWindow& window,
+                      Level& level,
+                      ScreenState& screen,
+                      int& selectedCharacter) {
+    if (screen == ScreenState::MainMenu) {
         if (key.code == sf::Keyboard::Key::Enter || key.code == sf::Keyboard::Key::Num1) {
-            app.level.loadLevel(1, app.selectedCharacter);
-            app.screen = ScreenState::Playing;
+            level.loadLevel(1, selectedCharacter);
+            screen = ScreenState::Playing;
         } else if (key.code >= sf::Keyboard::Key::Num2 && key.code <= sf::Keyboard::Key::Num5) {
             const int lvl = 2 + (static_cast<int>(key.code) - static_cast<int>(sf::Keyboard::Key::Num2));
-            app.level.loadLevel(lvl, app.selectedCharacter);
-            app.screen = ScreenState::Playing;
+            level.loadLevel(lvl, selectedCharacter);
+            screen = ScreenState::Playing;
         } else if (key.code == sf::Keyboard::Key::C) {
-            app.selectedCharacter = 1 - app.selectedCharacter;
-            app.level.getPlayer().setCharacterVariant(app.selectedCharacter);
+            selectedCharacter = 1 - selectedCharacter;
+            level.getPlayer().setCharacterVariant(selectedCharacter);
         } else if (key.code == sf::Keyboard::Key::Escape) {
             window.close();
         }
@@ -113,46 +144,47 @@ void handleKeyPressed(const sf::Event::KeyPressed& key, sf::RenderWindow& window
     }
 
     if (key.code == sf::Keyboard::Key::M) {
-        app.screen = ScreenState::MainMenu;
+        screen = ScreenState::MainMenu;
         return;
     }
     if (key.code == sf::Keyboard::Key::R) {
-        app.level.resetCurrentLevel();
+        level.resetCurrentLevel();
         return;
     }
     if (key.code == sf::Keyboard::Key::N) {
-        const int nextLvl = (app.level.getCurrentLevelNumber() % Level::getTotalLevels()) + 1;
-        app.level.loadLevel(nextLvl, app.selectedCharacter);
+        const int nextLvl = (level.getCurrentLevelNumber() % Level::getTotalLevels()) + 1;
+        level.loadLevel(nextLvl, selectedCharacter);
         return;
     }
 
     if (key.code == sf::Keyboard::Key::W || key.code == sf::Keyboard::Key::Up) {
-        app.level.tryMovePlayer(Vector2D::forward());
+        level.tryMovePlayer(Vector2D::forward());
     } else if (key.code == sf::Keyboard::Key::S || key.code == sf::Keyboard::Key::Down) {
-        app.level.tryMovePlayer(Vector2D::backward());
+        level.tryMovePlayer(Vector2D::backward());
     } else if (key.code == sf::Keyboard::Key::A || key.code == sf::Keyboard::Key::Left) {
-        app.level.tryMovePlayer(Vector2D::left());
+        level.tryMovePlayer(Vector2D::left());
     } else if (key.code == sf::Keyboard::Key::D || key.code == sf::Keyboard::Key::Right) {
-        app.level.tryMovePlayer(Vector2D::right());
+        level.tryMovePlayer(Vector2D::right());
     } else if (key.code == sf::Keyboard::Key::Z || key.code == sf::Keyboard::Key::Backspace) {
-        app.level.undoMove();
+        level.undoMove();
     }
 }
 
+// Author: Nisma
 void drawMainMenu(sf::RenderTarget& target,
                   const SpriteAssets& assets,
-                  const AppState& app,
-                  const UiButton& play1Btn,
-                  const UiButton& play2Btn,
-                  const UiButton& charBtn) {
+                  int selectedCharacter,
+                  const sf::FloatRect& play1Bounds,
+                  const sf::FloatRect& play2Bounds,
+                  const sf::FloatRect& charBounds) {
     drawTextSafe(target, assets, "GRAVITY SOKOBAN", {295.f, 44.f}, 42, sf::Color(248, 224, 150));
     drawTextSafe(target, assets, "Choose Your Character (click a card or press [C])",
                  {255.f, 114.f}, 19, sf::Color(190, 205, 230));
 
-    const std::array<std::string, 2> charNames = {"Boy", "Girl"};
+    const string charNames[2] = {"Boy", "Girl"};
     for (int i = 0; i < 2; ++i) {
         const sf::FloatRect cardBounds = getCharCardBounds(i);
-        const bool isSelected = (app.selectedCharacter == i);
+        const bool isSelected = (selectedCharacter == i);
         sf::RectangleShape card(cardBounds.size);
         card.setPosition(cardBounds.position);
         card.setFillColor(isSelected ? sf::Color(68, 86, 122) : sf::Color(40, 44, 58));
@@ -167,64 +199,70 @@ void drawMainMenu(sf::RenderTarget& target,
             {96.f, 96.f},
             true);
 
-        const std::string caption = charNames[static_cast<std::size_t>(i)] + (isSelected ? "  [Selected]" : "");
+        const string caption = charNames[i] + (isSelected ? "  [Selected]" : "");
         drawTextSafe(target, assets, caption,
                      {cardBounds.position.x + (isSelected ? 16.f : 52.f), cardBounds.position.y + 116.f},
                      14, isSelected ? sf::Color(250, 220, 130) : sf::Color(215, 222, 235));
     }
 
-    drawButton(target, assets, play1Btn, sf::Color(55, 115, 75), sf::Color(120, 210, 145), 19);
-    drawButton(target, assets, play2Btn, sf::Color(48, 102, 130), sf::Color(115, 195, 235), 19);
-    const std::string charLabel = std::string("Character: ") + (app.selectedCharacter == 0 ? "Boy [C]" : "Girl [C]");
-    drawButton(target, assets, {charBtn.bounds, charLabel}, sf::Color(70, 74, 118), sf::Color(150, 160, 230), 18);
+    drawButton(target, assets, play1Bounds, "Play Level 1 (Z0)  [1 / Enter]",
+               sf::Color(55, 115, 75), sf::Color(120, 210, 145), 19);
+    drawButton(target, assets, play2Bounds, "Play Level 2..5  [2-5]",
+               sf::Color(48, 102, 130), sf::Color(115, 195, 235), 19);
+    const string charLabel = string("Character: ") + (selectedCharacter == 0 ? "Boy [C]" : "Girl [C]");
+    drawButton(target, assets, charBounds, charLabel,
+               sf::Color(70, 74, 118), sf::Color(150, 160, 230), 18);
 
     drawTextSafe(target, assets,
                  "Fill every target on EVERY floor to unlock the gate. Stairs, holes and lift pads link the floors!",
                  {135.f, 560.f}, 16, sf::Color(170, 180, 200));
 }
 
+// Author: Nisma
 void drawBoardView(sf::RenderTarget& target,
                    const SpriteAssets& assets,
-                   const AppState& app,
-                   const UiButton& hudNextBtn,
-                   const UiButton& hudUndoBtn,
-                   const UiButton& hudResetBtn,
-                   const UiButton& hudMenuBtn) {
+                   const Level& level,
+                   const sf::FloatRect& hudNextBounds,
+                   const sf::FloatRect& hudUndoBounds,
+                   const sf::FloatRect& hudResetBounds,
+                   const sf::FloatRect& hudMenuBounds) {
     sf::RectangleShape topBar({static_cast<float>(WINDOW_W), 64.f});
     topBar.setFillColor(sf::Color(35, 38, 48));
     target.draw(topBar);
 
-    const std::string doorTag = app.level.hasUnlockedDoor() ? "DOOR: OPEN" : "DOOR: LOCKED";
-    const std::string stats = "LVL " + std::to_string(app.level.getCurrentLevelNumber()) +
-                              " (Z" + std::to_string(app.level.getActiveZLayer()) + ")" +
-                              " | Moves: " + std::to_string(app.level.getMoveCount()) +
-                              " | " + std::to_string(app.level.getBoxesOnGoalCount()) +
-                              "/" + std::to_string(app.level.getGoalCount()) +
+    const string doorTag = level.hasUnlockedDoor() ? "DOOR: OPEN" : "DOOR: LOCKED";
+    const string stats = "LVL " + to_string(level.getCurrentLevelNumber()) +
+                              " (Z" + to_string(level.getActiveZLayer()) + ")" +
+                              " | Moves: " + to_string(level.getMoveCount()) +
+                              " | " + to_string(level.getBoxesOnGoalCount()) +
+                              "/" + to_string(level.getGoalCount()) +
                               " | " + doorTag;
     drawTextSafe(target, assets, stats, {14.f, 21.f}, 15,
-                 app.level.hasUnlockedDoor() ? sf::Color(135, 245, 175) : sf::Color(245, 235, 195));
+                 level.hasUnlockedDoor() ? sf::Color(135, 245, 175) : sf::Color(245, 235, 195));
 
-    UiButton nextBtnCopy = hudNextBtn;
-    const int nextLvlNum = (app.level.getCurrentLevelNumber() % Level::getTotalLevels()) + 1;
-    nextBtnCopy.label = "Lvl " + std::to_string(nextLvlNum) + " [N]";
-    drawButton(target, assets, nextBtnCopy, sf::Color(48, 92, 122), sf::Color(120, 190, 235), 15);
-    drawButton(target, assets, hudUndoBtn, sf::Color(58, 64, 82), sf::Color(130, 140, 170), 15);
-    drawButton(target, assets, hudResetBtn, sf::Color(58, 64, 82), sf::Color(130, 140, 170), 15);
-    drawButton(target, assets, hudMenuBtn, sf::Color(86, 54, 62), sf::Color(180, 120, 130), 15);
+    const int nextLvlNum = (level.getCurrentLevelNumber() % Level::getTotalLevels()) + 1;
+    drawButton(target, assets, hudNextBounds, "Lvl " + to_string(nextLvlNum) + " [N]",
+               sf::Color(48, 92, 122), sf::Color(120, 190, 235), 15);
+    drawButton(target, assets, hudUndoBounds, "Undo [Z]",
+               sf::Color(58, 64, 82), sf::Color(130, 140, 170), 15);
+    drawButton(target, assets, hudResetBounds, "Reset [R]",
+               sf::Color(58, 64, 82), sf::Color(130, 140, 170), 15);
+    drawButton(target, assets, hudMenuBounds, "Menu [M]",
+               sf::Color(86, 54, 62), sf::Color(180, 120, 130), 15);
 
     float tileSize = 48.f;
     sf::Vector2f boardOrigin;
-    computeBoardLayout(app.level, tileSize, boardOrigin);
-    app.level.render(target, assets, boardOrigin, tileSize);
+    computeBoardLayout(level, tileSize, boardOrigin);
+    level.render(target, assets, boardOrigin, tileSize);
 
-    const sf::Color msgColor = (app.level.isSolved() || app.level.isCampaignCompleted())
+    const sf::Color msgColor = (level.isSolved() || level.isCampaignCompleted())
                                    ? sf::Color(130, 245, 150)
                                    : sf::Color(205, 212, 226);
-    drawTextSafe(target, assets, app.level.getStatusMessage(),
+    drawTextSafe(target, assets, level.getStatusMessage(),
                  {24.f, static_cast<float>(WINDOW_H) - 34.f}, 17, msgColor);
 
-    if (app.level.isCampaignCompleted() || app.level.isSolved()) {
-        const bool won = app.level.isCampaignCompleted();
+    if (level.isCampaignCompleted() || level.isSolved()) {
+        const bool won = level.isCampaignCompleted();
         sf::RectangleShape banner({620.f, won ? 64.f : 52.f});
         banner.setPosition({170.f, 76.f});
         banner.setFillColor(won ? sf::Color(28, 88, 46, 235) : sf::Color(25, 92, 82, 225));
@@ -232,50 +270,58 @@ void drawBoardView(sf::RenderTarget& target,
         banner.setOutlineColor(won ? sf::Color(145, 245, 165) : sf::Color(115, 250, 185));
         target.draw(banner);
 
-        const int nextLvl = (app.level.getCurrentLevelNumber() % Level::getTotalLevels()) + 1;
-        const std::string prompt = won
+        const int nextLvl = (level.getCurrentLevelNumber() % Level::getTotalLevels()) + 1;
+        const string prompt = won
             ? "VICTORY! All 5 Levels cleared via Z-Doors! [R] Replay / [M] Menu"
-            : ((app.level.getCurrentLevelNumber() < Level::getTotalLevels())
+            : ((level.getCurrentLevelNumber() < Level::getTotalLevels())
                    ? ("DOOR UNLOCKED! Walk through the glowing Z" +
-                      std::to_string(app.level.getActiveZLayer() + 1) +
-                      " Door to enter Level " + std::to_string(nextLvl) + "!")
+                      to_string(level.getActiveZLayer() + 1) +
+                      " Door to enter Level " + to_string(nextLvl) + "!")
                    : "FINAL DOOR UNLOCKED! Walk through the glowing Door to win!");
         drawTextSafe(target, assets, prompt, {195.f, won ? 96.f : 92.f}, won ? 15 : 16, sf::Color::White);
     }
 }
 
+// Author: Farooq
 void runGameWindow() {
     SpriteAssets assets;
     if (!assets.loadAll()) {
-        std::cerr << "Error: Could not load sprite images from Gravity_Sokoban/sprites/.\n";
+        cerr << "Error: Could not load sprite images from Gravity_Sokoban/sprites/.\n";
         return;
     }
+
+    SoundManager sounds;
+    sounds.loadAll();
+    sounds.playMusic(SoundManager::MusicTrack::Base);
 
     sf::RenderWindow window(sf::VideoMode({WINDOW_W, WINDOW_H}),
                             "Gravity Sokoban - Z-Axis Doors & Multi-Level Sokoban");
     window.setFramerateLimit(60);
 
-    AppState app;
-    app.level.loadLevel(1, app.selectedCharacter);
+    Level level;
+    ScreenState screen = ScreenState::MainMenu;
+    int selectedCharacter = 0;
+    int selectedStartLevel = 1;
+    level.loadLevel(1, selectedCharacter);
 
-    // [REMOVED] Removed Place Box / Edit Menu buttons and editor mode.
-    const UiButton play1Btn{{{330.f, 336.f}, {300.f, 48.f}}, "Play Level 1 (Z0)  [1 / Enter]"};
-    const UiButton play2Btn{{{330.f, 398.f}, {300.f, 48.f}}, "Play Level 2..5  [2-5]"};
-    const UiButton charBtn{{{330.f, 460.f}, {300.f, 48.f}}, "Switch Character  [C]"};
+    const sf::FloatRect play1Bounds({330.f, 336.f}, {300.f, 48.f});
+    const sf::FloatRect play2Bounds({330.f, 398.f}, {300.f, 48.f});
+    const sf::FloatRect charBounds({330.f, 460.f}, {300.f, 48.f});
 
-    const UiButton hudNextBtn{{{515.f, 14.f}, {100.f, 36.f}}, "Lvl 2 [N]"};
-    const UiButton hudUndoBtn{{{625.f, 14.f}, {95.f, 36.f}}, "Undo [Z]"};
-    const UiButton hudResetBtn{{{730.f, 14.f}, {100.f, 36.f}}, "Reset [R]"};
-    const UiButton hudMenuBtn{{{840.f, 14.f}, {100.f, 36.f}}, "Menu [M]"};
+    const sf::FloatRect hudNextBounds({515.f, 14.f}, {100.f, 36.f});
+    const sf::FloatRect hudUndoBounds({625.f, 14.f}, {95.f, 36.f});
+    const sf::FloatRect hudResetBounds({730.f, 14.f}, {100.f, 36.f});
+    const sf::FloatRect hudMenuBounds({840.f, 14.f}, {100.f, 36.f});
 
     while (window.isOpen()) {
-        while (const std::optional event = window.pollEvent()) {
+        while (const optional event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>()) {
                 window.close();
                 continue;
             }
             if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
-                handleKeyPressed(*key, window, app);
+                handleKeyPressed(*key, window, level, screen, selectedCharacter);
+                playSoundForEvent(sounds, level.consumeSoundEvent());
                 continue;
             }
             if (const auto* mouse = event->getIf<sf::Event::MouseButtonPressed>()) {
@@ -284,69 +330,77 @@ void runGameWindow() {
                 }
                 const sf::Vector2f clickPos = window.mapPixelToCoords(mouse->position);
 
-                if (app.screen == ScreenState::MainMenu) {
+                if (screen == ScreenState::MainMenu) {
                     if (getCharCardBounds(0).contains(clickPos)) {
-                        app.selectedCharacter = 0;
-                        app.level.getPlayer().setCharacterVariant(0);
+                        selectedCharacter = 0;
+                        level.getPlayer().setCharacterVariant(0);
                     } else if (getCharCardBounds(1).contains(clickPos)) {
-                        app.selectedCharacter = 1;
-                        app.level.getPlayer().setCharacterVariant(1);
-                    } else if (play1Btn.bounds.contains(clickPos)) {
-                        app.level.loadLevel(1, app.selectedCharacter);
-                        app.screen = ScreenState::Playing;
-                    } else if (play2Btn.bounds.contains(clickPos)) {
-                        app.selectedStartLevel = (app.selectedStartLevel % Level::getTotalLevels()) + 1;
-                        if (app.selectedStartLevel == 1) app.selectedStartLevel = 2;
-                        app.level.loadLevel(app.selectedStartLevel, app.selectedCharacter);
-                        app.screen = ScreenState::Playing;
-                    } else if (charBtn.bounds.contains(clickPos)) {
-                        app.selectedCharacter = 1 - app.selectedCharacter;
-                        app.level.getPlayer().setCharacterVariant(app.selectedCharacter);
+                        selectedCharacter = 1;
+                        level.getPlayer().setCharacterVariant(1);
+                    } else if (play1Bounds.contains(clickPos)) {
+                        level.loadLevel(1, selectedCharacter);
+                        screen = ScreenState::Playing;
+                    } else if (play2Bounds.contains(clickPos)) {
+                        selectedStartLevel = (selectedStartLevel % Level::getTotalLevels()) + 1;
+                        if (selectedStartLevel == 1) selectedStartLevel = 2;
+                        level.loadLevel(selectedStartLevel, selectedCharacter);
+                        screen = ScreenState::Playing;
+                    } else if (charBounds.contains(clickPos)) {
+                        selectedCharacter = 1 - selectedCharacter;
+                        level.getPlayer().setCharacterVariant(selectedCharacter);
                     }
                     continue;
                 }
 
-                if (hudNextBtn.bounds.contains(clickPos)) {
-                    const int nextLvl = (app.level.getCurrentLevelNumber() % Level::getTotalLevels()) + 1;
-                    app.level.loadLevel(nextLvl, app.selectedCharacter);
-                } else if (hudUndoBtn.bounds.contains(clickPos)) {
-                    app.level.undoMove();
-                } else if (hudResetBtn.bounds.contains(clickPos)) {
-                    app.level.resetCurrentLevel();
-                } else if (hudMenuBtn.bounds.contains(clickPos)) {
-                    app.screen = ScreenState::MainMenu;
+                if (hudNextBounds.contains(clickPos)) {
+                    const int nextLvl = (level.getCurrentLevelNumber() % Level::getTotalLevels()) + 1;
+                    level.loadLevel(nextLvl, selectedCharacter);
+                } else if (hudUndoBounds.contains(clickPos)) {
+                    level.undoMove();
+                } else if (hudResetBounds.contains(clickPos)) {
+                    level.resetCurrentLevel();
+                } else if (hudMenuBounds.contains(clickPos)) {
+                    screen = ScreenState::MainMenu;
                 }
             }
         }
 
-        if (app.screen == ScreenState::Playing) {
-            app.level.syncViewToPlayer();
+        if (screen == ScreenState::Playing) {
+            level.syncViewToPlayer();
+            const SoundManager::MusicTrack track = (level.getViewFloor() > 0)
+                                                       ? SoundManager::MusicTrack::UpperLayer
+                                                       : SoundManager::MusicTrack::Base;
+            sounds.playMusic(track);
+        } else {
+            sounds.playMusic(SoundManager::MusicTrack::Base);
         }
 
         window.clear(sf::Color(26, 28, 36));
-        if (app.screen == ScreenState::MainMenu) {
-            drawMainMenu(window, assets, app, play1Btn, play2Btn, charBtn);
+        if (screen == ScreenState::MainMenu) {
+            drawMainMenu(window, assets, selectedCharacter, play1Bounds, play2Bounds, charBounds);
         } else {
-            drawBoardView(window, assets, app, hudNextBtn, hudUndoBtn, hudResetBtn, hudMenuBtn);
+            drawBoardView(window, assets, level, hudNextBounds, hudUndoBounds, hudResetBounds, hudMenuBounds);
         }
         window.display();
     }
 }
 
-} // namespace
+}
 
+// Author: Farooq
 int main(int argc, char* argv[]) {
     bool testOnly = false;
     for (int i = 1; i < argc; ++i) {
-        if (std::string(argv[i]) == "--test") {
+        if (string(argv[i]) == "--test") {
             testOnly = true;
             break;
         }
     }
 
-    runSelfChecks();
-    if (!testOnly) {
-        runGameWindow();
+    if (testOnly) {
+        Tests::runSelfChecks();
+        return 0;
     }
+    runGameWindow();
     return 0;
 }

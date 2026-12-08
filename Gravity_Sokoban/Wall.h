@@ -3,7 +3,7 @@
 
 #include "BoardObject.h"
 
-// Static, solid, immovable obstacle.
+// Author: Farooq
 class Wall : public BoardObject {
 public:
     Wall();
@@ -15,4 +15,4 @@ public:
     BoardObject* clone() const override;
 };
 
-#endif 
+#endif
