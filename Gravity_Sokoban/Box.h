@@ -4,16 +4,11 @@
 #include "BoardObject.h"
 #include <string>
 
-// Movable, solid box placed on the board.
+// Author: Farooq
 class Box : public BoardObject {
 private:
     std::string materialType;
     int weight;
-    // [ITERATION 5 - OBSTACLE STATE ON BOX]
-    // Why: Tracks per-box Lava destruction (`burned`), Water slip state (`wet`),
-    // and Bush 3-push escape progress (`bushPushCount`, `bushPushDir`).
-    // How: Minimal state fields updated during Level::tryPushBox() and rendered
-    // using the corresponding obstacle crate textures.
     bool burned;
     bool wet;
     int bushPushCount;

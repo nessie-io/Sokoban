@@ -6,22 +6,11 @@
 #include <cstdlib>
 #include <iostream>
 
-// [ITERATION 7 - Z-AXIS FLOORS]
-// How & Why:
-// 1. `floors[z][y][x]` holds the tiles of every floor of the current level. An
-//    object's `layer` (Player, Box, Door, Wall) is the floor it stands on, so two
-//    objects with the same (x, y) on different floors never block each other.
-// 2. Stairs: stepping onto '^' / 'v' moves the player one floor up / down to the
-//    matching stair tile at the same (x, y) (counts as one undoable move).
-// 3. Holes / Lift pads: pushing a box onto 'H' drops it one floor down; pushing a
-//    box onto 'P' launches it one floor up. Either way the box keeps its (x, y),
-//    and the landing tile must be open (no wall/void/box/door/stairs/hole/pad).
-//    Landing on Lava / Water / Bush applies the normal hazard rule to that floor.
-// 4. One gate: `isSolved()` counts goals and boxes across ALL floors, so the
-//    single Door only unlocks when every floor is finished.
-// The five levels keep their original room on floor 0 (door included) and add an
-// annex wing there, plus an upper floor reached by stairs.
+using namespace std;
 
+// Authors: Farooq & Nisma
+
+// Author: Farooq
 Level::Level()
     : width(0),
       height(0),
@@ -31,39 +20,39 @@ Level::Level()
       campaignCompleted(false),
       player(),
       moveCount(0),
-      statusMessage("Ready") {}
+      statusMessage("Ready"),
+      lastSoundEvent(SoundEvent::None) {}
 
-// [SIMPLIFIED] Built-in multi-floor maps live in LevelData.cpp.
-std::vector<std::vector<std::string>> Level::getLevelFloors(int levelNumber) {
-    return getBuiltinLevelFloors(levelNumber);
+vector<vector<string>> Level::getLevelFloors(int levelNumber) {
+    return LevelData::getBuiltinLevelFloors(levelNumber);
 }
 
-std::vector<std::string> Level::getLevelAscii(int levelNumber) {
-    return getBuiltinLevelFloors(levelNumber).front();
+vector<string> Level::getLevelAscii(int levelNumber) {
+    return LevelData::getBuiltinLevelFloors(levelNumber).front();
 }
 
 bool Level::loadLevel(int levelNumber, int characterVariant) {
-    currentLevelNumber = std::clamp(levelNumber, 1, getTotalLevels());
+    currentLevelNumber = clamp(levelNumber, 1, getTotalLevels());
     const int layerForLevel = currentLevelNumber - 1;
     campaignCompleted = false;
 
     const bool ok = loadFromFloors(getLevelFloors(currentLevelNumber), characterVariant, layerForLevel);
     if (ok) {
-        statusMessage = "Level " + std::to_string(currentLevelNumber) + " (" +
-                        std::to_string(floorCount()) +
+        statusMessage = "Level " + to_string(currentLevelNumber) + " (" +
+                        to_string(floorCount()) +
                         " floors): fill every target on every floor to unlock the door! "
                         "Stairs ^ v, lift pads and holes link the floors.";
     }
     return ok;
 }
 
-bool Level::loadFromAscii(const std::vector<std::string>& asciiMap,
+bool Level::loadFromAscii(const vector<string>& asciiMap,
                           int characterVariant,
                           int zLayer) {
     return loadFromFloors({asciiMap}, characterVariant, zLayer);
 }
 
-bool Level::loadFromFloors(const std::vector<std::vector<std::string>>& floorMaps,
+bool Level::loadFromFloors(const vector<vector<string>>& floorMaps,
                            int characterVariant,
                            int zLayer) {
     if (floorMaps.empty() || floorMaps.front().empty()) {
@@ -73,9 +62,9 @@ bool Level::loadFromFloors(const std::vector<std::vector<std::string>>& floorMap
     height = 0;
     width = 0;
     for (const auto& floorMap : floorMaps) {
-        height = std::max(height, static_cast<int>(floorMap.size()));
-        for (const std::string& row : floorMap) {
-            width = std::max(width, static_cast<int>(row.size()));
+        height = max(height, static_cast<int>(floorMap.size()));
+        for (const string& row : floorMap) {
+            width = max(width, static_cast<int>(row.size()));
         }
     }
     if (width == 0 || height == 0) {
@@ -85,32 +74,34 @@ bool Level::loadFromFloors(const std::vector<std::vector<std::string>>& floorMap
     activeZLayer = zLayer;
     campaignCompleted = false;
     floors.assign(floorMaps.size(),
-                  std::vector<std::vector<TileType>>(
-                      static_cast<std::size_t>(height),
-                      std::vector<TileType>(static_cast<std::size_t>(width), TileType::Floor)));
+                  vector<vector<TileType>>(
+                      static_cast<size_t>(height),
+                      vector<TileType>(static_cast<size_t>(width), TileType::Floor)));
     walls.clear();
     boxes.clear();
     doors.clear();
     undoStack.clear();
     moveCount = 0;
+    lastSoundEvent = SoundEvent::None;
 
     const int nextLvl = (currentLevelNumber < getTotalLevels()) ? (currentLevelNumber + 1) : 1;
     const int nextZ = (currentLevelNumber < getTotalLevels()) ? (activeZLayer + 1) : 0;
 
+    // Author: Nisma
     bool foundPlayer = false;
-    for (std::size_t f = 0; f < floorMaps.size(); ++f) {
+    for (size_t f = 0; f < floorMaps.size(); ++f) {
         const int floorIdx = static_cast<int>(f);
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
                 const Vector2D pos(x, y);
                 char symbol = (f == 0) ? ' ' : '_';
-                if (static_cast<std::size_t>(y) >= floorMaps[f].size()) {
+                if (static_cast<size_t>(y) >= floorMaps[f].size()) {
                     symbol = '_';
-                } else if (static_cast<std::size_t>(x) < floorMaps[f][static_cast<std::size_t>(y)].size()) {
-                    symbol = floorMaps[f][static_cast<std::size_t>(y)][static_cast<std::size_t>(x)];
+                } else if (static_cast<size_t>(x) < floorMaps[f][static_cast<size_t>(y)].size()) {
+                    symbol = floorMaps[f][static_cast<size_t>(y)][static_cast<size_t>(x)];
                 }
 
-                TileType& tile = floors[f][static_cast<std::size_t>(y)][static_cast<std::size_t>(x)];
+                TileType& tile = floors[f][static_cast<size_t>(y)][static_cast<size_t>(x)];
                 switch (symbol) {
                     case '#': tile = TileType::WallTile; break;
                     case '_': tile = TileType::Empty; break;
@@ -124,15 +115,15 @@ bool Level::loadFromFloors(const std::vector<std::vector<std::string>>& floorMap
                     case 'P': tile = TileType::LiftPad; break;
                     case 'D':
                         tile = TileType::Floor;
-                        doors.push_back(std::make_unique<Door>(pos, floorIdx, nextLvl, nextZ));
+                        doors.push_back(make_unique<Door>(pos, floorIdx, nextLvl, nextZ));
                         break;
                     case '$':
                         tile = TileType::Floor;
-                        boxes.push_back(std::make_unique<Box>(pos, floorIdx, "wood", 1));
+                        boxes.push_back(make_unique<Box>(pos, floorIdx, "wood", 1));
                         break;
                     case '*':
                         tile = TileType::Goal;
-                        boxes.push_back(std::make_unique<Box>(pos, floorIdx, "wood", 1));
+                        boxes.push_back(make_unique<Box>(pos, floorIdx, "wood", 1));
                         break;
                     case '@':
                         tile = TileType::Floor;
@@ -164,8 +155,8 @@ bool Level::loadFromFloors(const std::vector<std::vector<std::string>>& floorMap
 
     rebuildWallObjects();
     refreshDoors();
-    statusMessage = "Level " + std::to_string(currentLevelNumber) + " (Z" +
-                    std::to_string(activeZLayer) + ") loaded.";
+    statusMessage = "Level " + to_string(currentLevelNumber) + " (Z" +
+                    to_string(activeZLayer) + ") loaded.";
     return true;
 }
 
@@ -182,22 +173,23 @@ void Level::rebuildWallObjects() {
     for (int f = 0; f < floorCount(); ++f) {
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
-                if (floors[static_cast<std::size_t>(f)][static_cast<std::size_t>(y)][static_cast<std::size_t>(x)] ==
+                if (floors[static_cast<size_t>(f)][static_cast<size_t>(y)][static_cast<size_t>(x)] ==
                     TileType::WallTile) {
-                    walls.push_back(std::make_unique<Wall>(Vector2D(x, y), f));
+                    walls.push_back(make_unique<Wall>(Vector2D(x, y), f));
                 }
             }
         }
     }
 }
 
+// Author: Farroq
 int Level::playerFloor() const { return player.getLayer(); }
 int Level::floorCount() const { return static_cast<int>(floors.size()); }
 int Level::getFloorCount() const { return floorCount(); }
 int Level::getViewFloor() const { return viewFloor; }
 
 void Level::syncViewToPlayer() {
-    viewFloor = std::clamp(playerFloor(), 0, std::max(0, floorCount() - 1));
+    viewFloor = clamp(playerFloor(), 0, max(0, floorCount() - 1));
 }
 
 bool Level::isInsideBounds(const Vector2D& pos) const {
@@ -208,17 +200,15 @@ Level::TileType Level::tileAt(int floor, const Vector2D& pos) const {
     if (floor < 0 || floor >= floorCount() || !isInsideBounds(pos)) {
         return TileType::Empty;
     }
-    return floors[static_cast<std::size_t>(floor)][static_cast<std::size_t>(pos.gety())]
-                 [static_cast<std::size_t>(pos.getx())];
+    return floors[static_cast<size_t>(floor)][static_cast<size_t>(pos.gety())]
+                 [static_cast<size_t>(pos.getx())];
 }
 
-// Walls and void both block movement; so does anything outside the board.
 bool Level::isSolidTile(int floor, const Vector2D& pos) const {
     const TileType t = tileAt(floor, pos);
     return t == TileType::WallTile || t == TileType::Empty;
 }
 
-// A box may land here after falling through a hole / being launched by a pad.
 bool Level::isOpenLanding(int floor, const Vector2D& pos) const {
     switch (tileAt(floor, pos)) {
         case TileType::Floor:
@@ -292,10 +282,32 @@ const Door* Level::getDoorAt(const Vector2D& pos) const {
     return nullptr;
 }
 
-void Level::refreshDoors() {
-    for (auto& door : doors) {
-        door->update(*this);
+BoardObject* Level::findInteractiveObject(const Vector2D& pos, int floor) {
+    if (Door* door = findDoorMutable(pos, floor)) {
+        return door;
     }
+    return findBoxMutable(pos, floor);
+}
+
+void Level::updateObjects() {
+    vector<BoardObject*> allObjects;
+    allObjects.reserve(walls.size() + boxes.size() + doors.size());
+    for (const auto& wall : walls) {
+        allObjects.push_back(wall.get());
+    }
+    for (const auto& box : boxes) {
+        allObjects.push_back(box.get());
+    }
+    for (const auto& door : doors) {
+        allObjects.push_back(door.get());
+    }
+    for (BoardObject* obj : allObjects) {
+        obj->update(*this);
+    }
+}
+
+void Level::refreshDoors() {
+    updateObjects();
 }
 
 Level::MoveSnapshot Level::makeSnapshot() const {
@@ -319,13 +331,7 @@ Level::MoveSnapshot Level::makeSnapshot() const {
     return snapshot;
 }
 
-// [ITERATION 5 + 7 - LAVA BURN, WATER 90-DEGREE SLIP, BUSH 3-PUSH, AND Z-AXIS HOLES / LIFT PADS]
-// Hazard rules are unchanged but now evaluated on the box's own floor:
-//   Water: box becomes wet; pushing a wet box rotates the push 90 deg CCW.
-//   Bush : box needs 3 consecutive same-direction pushes to leave the bush.
-//   Lava : box is destroyed.
-// New: pushing a box onto a Hole drops it one floor down, onto a Lift Pad launches
-// it one floor up (same x,y). The push is refused if the landing tile is not open.
+// Author: Farooq
 bool Level::tryPushBox(Box& box, const Vector2D& direction) {
     const int floor = box.getLayer();
     const Vector2D effectiveDir = box.isWet()
@@ -382,7 +388,7 @@ bool Level::tryPushBox(Box& box, const Vector2D& direction) {
     if (tileAt(floor, box.getPosition()) == TileType::Bush) {
         const int pushes = box.recordBushPush(effectiveDir);
         if (pushes < 3) {
-            statusMessage = "Box stuck in bush! Push " + std::to_string(pushes) +
+            statusMessage = "Box stuck in bush! Push " + to_string(pushes) +
                             "/3 in the same direction to release it.";
             return true;
         }
@@ -394,27 +400,31 @@ bool Level::tryPushBox(Box& box, const Vector2D& direction) {
     box.resetBushProgress();
 
     const TileType destTile = tileAt(destFloor, pushTarget);
-    const std::string travel = (destFloor < floor)
+    const string travel = (destFloor < floor)
                                    ? "Box fell through the hole to floor "
                                    : "Box was launched up to floor ";
     if (destTile == TileType::Lava) {
         box.setBurned(true);
         box.setWet(false);
         statusMessage = "Box burned in LAVA and was destroyed! Press R to restart (1 less box).";
+        lastSoundEvent = SoundEvent::LavaBurn;
     } else if (destTile == TileType::Water) {
         box.setWet(true);
         statusMessage = destFloor != floor
-                            ? travel + std::to_string(destFloor + 1) + " and got wet!"
+                            ? travel + to_string(destFloor + 1) + " and got wet!"
                             : "Box got water on it! Next push will slip 90 deg left!";
+        lastSoundEvent = SoundEvent::WaterSplash;
     } else {
         box.setWet(false);
         if (destFloor != floor) {
-            statusMessage = travel + std::to_string(destFloor + 1) +
+            statusMessage = travel + to_string(destFloor + 1) +
                             (destTile == TileType::Goal ? " onto a target pad!" : "!");
+            lastSoundEvent = (destFloor > floor) ? SoundEvent::LiftPad : SoundEvent::HoleDrop;
         } else if (destTile == TileType::Bush) {
             statusMessage = "Box stuck in bush! Push 3 times in same direction to free it.";
         } else if (destTile == TileType::Goal) {
             statusMessage = slipped ? "Wet box slipped onto target pad!" : "Crate placed on target pad!";
+            lastSoundEvent = SoundEvent::GoalPlaced;
         } else {
             statusMessage = slipped ? "Wet box slipped 90 deg left!" : "Pushed crate.";
         }
@@ -430,14 +440,15 @@ void Level::enterDoor(const Door& door) {
     if (currentLevelNumber == getTotalLevels() && destLevel == 1) {
         campaignCompleted = true;
         statusMessage = "ALL 5 LEVELS COMPLETE! You conquered every obstacle and unlocked the final door!";
+        lastSoundEvent = SoundEvent::DoorEntered;
         return;
     }
 
-    // loadLevel() puts the player on the new level's start floor.
     loadLevel(destLevel, charVariant);
     activeZLayer = destLayer;
-    statusMessage = "Passed through the gate into Level " + std::to_string(currentLevelNumber) +
-                    " (Z" + std::to_string(destLayer) + ")!";
+    statusMessage = "Passed through the gate into Level " + to_string(currentLevelNumber) +
+                    " (Z" + to_string(destLayer) + ")!";
+    lastSoundEvent = SoundEvent::DoorEntered;
 }
 
 bool Level::useStairs(const Vector2D& stairPos, int delta) {
@@ -459,14 +470,16 @@ bool Level::useStairs(const Vector2D& stairPos, int delta) {
     player.setLayer(toFloor);
     viewFloor = toFloor;
     ++moveCount;
-    statusMessage = std::string(delta > 0 ? "Climbed up to floor " : "Went down to floor ") +
-                    std::to_string(toFloor + 1) + " of " + std::to_string(floorCount()) + ".";
+    statusMessage = string(delta > 0 ? "Climbed up to floor " : "Went down to floor ") +
+                    to_string(toFloor + 1) + " of " + to_string(floorCount()) + ".";
+    lastSoundEvent = SoundEvent::StairsUsed;
     refreshDoors();
     return true;
 }
 
 bool Level::tryMovePlayer(const Vector2D& direction) {
-    if (std::abs(direction.getx()) + std::abs(direction.gety()) != 1) {
+    lastSoundEvent = SoundEvent::None;
+    if (abs(direction.getx()) + abs(direction.gety()) != 1) {
         return false;
     }
 
@@ -481,6 +494,7 @@ bool Level::tryMovePlayer(const Vector2D& direction) {
     const TileType targetTile = tileAt(floor, targetPos);
     if (targetTile == TileType::Lava) {
         statusMessage = "Blocked by lava! Keep away from lava patches.";
+        lastSoundEvent = SoundEvent::LavaBurn;
         return false;
     }
     if (targetTile == TileType::Hole) {
@@ -488,19 +502,19 @@ bool Level::tryMovePlayer(const Vector2D& direction) {
         return false;
     }
 
-    // Check Door collision/interaction before stepping onto targetPos.
-    Door* hitDoor = findDoorMutable(targetPos, floor);
-    if (hitDoor != nullptr) {
+    BoardObject* targetObj = findInteractiveObject(targetPos, floor);
+    if (Door* hitDoor = dynamic_cast<Door*>(targetObj)) {
         hitDoor->update(*this);
         if (hitDoor->isLocked()) {
             statusMessage = "Door is locked! Place all boxes on target pads (" +
-                            std::to_string(getBoxesOnGoalCount()) + "/" +
-                            std::to_string(getGoalCount()) + ", all floors) to unlock.";
+                            to_string(getBoxesOnGoalCount()) + "/" +
+                            to_string(getGoalCount()) + ", all floors) to unlock.";
+            lastSoundEvent = SoundEvent::DoorLocked;
             return false;
         }
         player.setPosition(targetPos);
         ++moveCount;
-        hitDoor->OnInteract(player, *this);
+        targetObj->OnInteract(player, *this);
         return true;
     }
 
@@ -513,7 +527,7 @@ bool Level::tryMovePlayer(const Vector2D& direction) {
 
     MoveSnapshot snapshot = makeSnapshot();
 
-    Box* hitBox = findBoxMutable(targetPos, floor);
+    Box* hitBox = dynamic_cast<Box*>(targetObj);
     bool boxRemainedInBush = false;
     if (hitBox != nullptr) {
         const Vector2D boxBefore = hitBox->getPosition();
@@ -521,11 +535,9 @@ bool Level::tryMovePlayer(const Vector2D& direction) {
         const int bushBefore = hitBox->getBushPushCount();
         const Vector2D bushDirBefore = hitBox->getBushPushDir();
         player.setPendingMoveDirection(direction);
-        hitBox->OnInteract(player, *this);
+        targetObj->OnInteract(player, *this);
         player.setPendingMoveDirection(Vector2D(0, 0));
 
-        // A box that fell / was launched keeps its (x, y) but changes floor, so
-        // compare the floor as well as the position.
         if (hitBox->getPosition() == boxBefore && hitBox->getLayer() == boxFloorBefore) {
             if (!hitBox->isBurned() &&
                 (hitBox->getBushPushCount() != bushBefore || hitBox->getBushPushDir() != bushDirBefore)) {
@@ -538,7 +550,7 @@ bool Level::tryMovePlayer(const Vector2D& direction) {
         statusMessage = "Moved.";
     }
 
-    undoStack.push_back(std::move(snapshot));
+    undoStack.push_back(move(snapshot));
     if (!boxRemainedInBush) {
         player.setPosition(targetPos);
     }
@@ -547,10 +559,13 @@ bool Level::tryMovePlayer(const Vector2D& direction) {
     const bool wasUnlockedBefore = hasUnlockedDoor();
     refreshDoors();
     if (isSolved()) {
+        if (!wasUnlockedBefore) {
+            lastSoundEvent = SoundEvent::DoorUnlocked;
+        }
         if (!doors.empty()) {
             statusMessage = "ALL FLOORS DONE - DOOR UNLOCKED! Walk through the glowing door (Z" +
-                            std::to_string(activeZLayer) + " -> Z" +
-                            std::to_string(doors.front()->getTargetLayer()) + ")!";
+                            to_string(activeZLayer) + " -> Z" +
+                            to_string(doors.front()->getTargetLayer()) + ")!";
         } else {
             statusMessage = "LEVEL COMPLETE! All boxes placed on target pads!";
         }
@@ -572,7 +587,7 @@ bool Level::undoMove() {
     player.setPosition(last.playerPos);
     player.setLayer(last.playerFloor);
     if (last.boxPositions.size() == boxes.size()) {
-        for (std::size_t i = 0; i < boxes.size(); ++i) {
+        for (size_t i = 0; i < boxes.size(); ++i) {
             boxes[i]->setPosition(last.boxPositions[i]);
             if (i < last.boxFloors.size()) boxes[i]->setLayer(last.boxFloors[i]);
             if (i < last.boxBurned.size()) boxes[i]->setBurned(last.boxBurned[i]);
@@ -591,9 +606,6 @@ bool Level::undoMove() {
     return true;
 }
 
-// [REMOVED] Removed Place Menu / editor tile-placement implementation (placeTileAt, clearTileAt).
-
-// One gate for the whole stack: every goal on every floor needs a box.
 bool Level::isSolved() const {
     const int goals = getGoalCount();
     const int activeBoxes = getBoxCount();
@@ -635,7 +647,7 @@ int Level::getGoalCountOnFloor(int floor) const {
         return 0;
     }
     int count = 0;
-    for (const auto& row : floors[static_cast<std::size_t>(floor)]) {
+    for (const auto& row : floors[static_cast<size_t>(floor)]) {
         for (TileType tile : row) {
             if (tile == TileType::Goal) {
                 ++count;
@@ -672,7 +684,12 @@ int Level::getBoxesOnGoalCount() const {
     return count;
 }
 
-const std::string& Level::getStatusMessage() const { return statusMessage; }
+const string& Level::getStatusMessage() const { return statusMessage; }
+Level::SoundEvent Level::consumeSoundEvent() {
+    const SoundEvent event = lastSoundEvent;
+    lastSoundEvent = SoundEvent::None;
+    return event;
+}
 Player& Level::getPlayer() { return player; }
 const Player& Level::getPlayer() const { return player; }
 
@@ -680,8 +697,8 @@ Level::TileType Level::getBaseTile(const Vector2D& pos) const {
     return tileAt(viewFloor, pos);
 }
 
-std::string Level::getStateKey() const {
-    std::string key;
+string Level::getStateKey() const {
+    string key;
     auto put = [&key](int v) { key.push_back(static_cast<char>(v + 64)); };
     put(player.getLayer());
     put(player.getPosition().getx());
@@ -702,6 +719,7 @@ std::string Level::getStateKey() const {
     return key;
 }
 
+// Author: Nisma
 void Level::render(sf::RenderTarget& target,
                    const SpriteAssets& assets,
                    sf::Vector2f boardOrigin,
@@ -716,7 +734,6 @@ void Level::render(sf::RenderTarget& target,
                             boardOrigin.y + static_cast<float>(p.gety()) * tileSize);
     };
 
-    // Static tiles of the floor being viewed.
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const Vector2D tilePos(x, y);
@@ -724,14 +741,11 @@ void Level::render(sf::RenderTarget& target,
             const TileType tile = tileAt(f, tilePos);
 
             if (tile == TileType::Empty) {
-                // Void: draw nothing so upper floors float over the dark background.
             } else if (tile == TileType::WallTile) {
                 SpriteAssets::drawScaledSprite(target, assets.getWallTexture(), cellPos, {tileSize, tileSize});
             } else if (tile == TileType::Goal) {
                 SpriteAssets::drawScaledSprite(target, assets.getGoalTexture(), cellPos, {tileSize, tileSize});
             } else if (tile == TileType::Water) {
-                // [FIX] Draw wood floor beneath the transparent water puddle sprite so
-                // water blends seamlessly with the rest of the board.
                 SpriteAssets::drawScaledSprite(target, assets.getFloorTexture(), cellPos, {tileSize, tileSize});
                 SpriteAssets::drawScaledSprite(target, assets.getWaterTexture(), cellPos, {tileSize, tileSize}, true);
             } else if (tile == TileType::Lava) {
@@ -748,14 +762,13 @@ void Level::render(sf::RenderTarget& target,
                 tint.setFillColor(up ? sf::Color(70, 150, 230, 95) : sf::Color(235, 150, 60, 95));
                 target.draw(tint);
 
-                // Four steps, getting lighter toward the top of the staircase.
                 for (int i = 0; i < 4; ++i) {
                     const float shade = static_cast<float>(up ? i : 3 - i);
                     sf::RectangleShape step({tileSize * 0.74f, tileSize * 0.15f});
                     step.setPosition({cellPos.x + tileSize * 0.13f,
                                       cellPos.y + tileSize * (0.12f + 0.19f * static_cast<float>(i))});
-                    const std::uint8_t v = static_cast<std::uint8_t>(110 + 28 * shade);
-                    step.setFillColor(sf::Color(v, v, static_cast<std::uint8_t>(std::min(255, v + 20))));
+                    const uint8_t v = static_cast<uint8_t>(110 + 28 * shade);
+                    step.setFillColor(sf::Color(v, v, static_cast<uint8_t>(min(255, v + 20))));
                     step.setOutlineThickness(1.f);
                     step.setOutlineColor(sf::Color(30, 34, 46));
                     target.draw(step);
@@ -825,7 +838,6 @@ void Level::render(sf::RenderTarget& target,
         }
     }
 
-    // Gate door(s) on this floor.
     for (const auto& door : doors) {
         if (door->getLayer() != f) {
             continue;
@@ -856,9 +868,9 @@ void Level::render(sf::RenderTarget& target,
         }
 
         if (assets.hasFont()) {
-            const std::string tag = door->isLocked()
+            const string tag = door->isLocked()
                                         ? "LOCK"
-                                        : ("Z" + std::to_string(door->getTargetLayer()));
+                                        : ("Z" + to_string(door->getTargetLayer()));
             sf::Text doorLabel(assets.getFont(), tag, 11);
             doorLabel.setPosition({cellPos.x + tileSize * 0.18f, cellPos.y + tileSize * 0.16f});
             doorLabel.setFillColor(door->isLocked() ? sf::Color(255, 220, 180) : sf::Color(15, 45, 35));
@@ -866,16 +878,14 @@ void Level::render(sf::RenderTarget& target,
         }
     }
 
-    // [FIX] Boxes standing on this floor: draw burned crates at most once per tile
-    // so multiple boxes burned on the same Lava tile don't stack overlapping sprites.
-    std::vector<Vector2D> drawnBurnedPositions;
+    vector<Vector2D> drawnBurnedPositions;
     for (const auto& box : boxes) {
         if (box->getLayer() != f) {
             continue;
         }
         const Vector2D pos = box->getPosition();
         if (box->isBurned()) {
-            const bool alreadyDrawn = std::find(drawnBurnedPositions.begin(),
+            const bool alreadyDrawn = find(drawnBurnedPositions.begin(),
                                                 drawnBurnedPositions.end(), pos) != drawnBurnedPositions.end();
             if (alreadyDrawn) {
                 continue;
@@ -897,27 +907,26 @@ void Level::render(sf::RenderTarget& target,
         SpriteAssets::drawScaledSprite(target, *tex, cellPos, {tileSize, tileSize}, true);
     }
 
-    // Player (only when standing on the floor being viewed).
     if (player.getLayer() == f) {
         const sf::Texture& playerTex = assets.getPlayerTexture(player.getCharacterVariant());
         SpriteAssets::drawScaledSprite(target, playerTex, cellOrigin(player.getPosition()),
                                        {tileSize, tileSize}, true);
     }
 
-    // Floor banner above the board: which floor, and progress here vs. everywhere.
     if (assets.hasFont()) {
-        const std::string banner = "FLOOR " + std::to_string(f + 1) + " / " + std::to_string(floorCount()) +
-                                   "   targets here " + std::to_string(getBoxesOnGoalOnFloor(f)) + "/" +
-                                   std::to_string(getGoalCountOnFloor(f)) +
-                                   "   |   all floors " + std::to_string(getBoxesOnGoalCount()) + "/" +
-                                   std::to_string(getGoalCount());
+        const string banner = "FLOOR " + to_string(f + 1) + " / " + to_string(floorCount()) +
+                                   "   targets here " + to_string(getBoxesOnGoalOnFloor(f)) + "/" +
+                                   to_string(getGoalCountOnFloor(f)) +
+                                   "   |   all floors " + to_string(getBoxesOnGoalCount()) + "/" +
+                                   to_string(getGoalCount());
         sf::Text label(assets.getFont(), banner, 14);
-        label.setPosition({boardOrigin.x, std::max(68.f, boardOrigin.y - 22.f)});
+        label.setPosition({boardOrigin.x, max(68.f, boardOrigin.y - 22.f)});
         label.setFillColor(sf::Color(160, 215, 255));
         target.draw(label);
     }
 }
 
+// Author: Nisma
 void Level::drawAsciiToConsole() const {
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
@@ -929,24 +938,24 @@ void Level::drawAsciiToConsole() const {
             const TileType tile = getBaseTile(pos);
 
             if (tile == TileType::Empty) {
-                std::cout << '_';
+                cout << '_';
             } else if (isWallAt(pos)) {
-                std::cout << '#';
+                cout << '#';
             } else if (door != nullptr) {
                 door->draw();
             } else if (isPlayer) {
-                std::cout << (isGoal ? '+' : '@');
+                cout << (isGoal ? '+' : '@');
             } else if (hasBox) {
-                std::cout << (isGoal ? '*' : '$');
-            } else if (tile == TileType::Water) std::cout << '~';
-            else if (tile == TileType::Lava) std::cout << 'L';
-            else if (tile == TileType::Bush) std::cout << 'B';
-            else if (tile == TileType::StairsUp) std::cout << '^';
-            else if (tile == TileType::StairsDown) std::cout << 'v';
-            else if (tile == TileType::Hole) std::cout << 'H';
-            else if (tile == TileType::LiftPad) std::cout << 'P';
-            else std::cout << (isGoal ? '.' : ' ');
+                cout << (isGoal ? '*' : '$');
+            } else if (tile == TileType::Water) cout << '~';
+            else if (tile == TileType::Lava) cout << 'L';
+            else if (tile == TileType::Bush) cout << 'B';
+            else if (tile == TileType::StairsUp) cout << '^';
+            else if (tile == TileType::StairsDown) cout << 'v';
+            else if (tile == TileType::Hole) cout << 'H';
+            else if (tile == TileType::LiftPad) cout << 'P';
+            else cout << (isGoal ? '.' : ' ');
         }
-        std::cout << '\n';
+        cout << '\n';
     }
 }

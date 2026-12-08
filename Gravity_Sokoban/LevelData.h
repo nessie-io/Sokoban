@@ -4,8 +4,12 @@
 #include <string>
 #include <vector>
 
-// [SIMPLIFIED] Extracted the multi-floor ASCII maps out of Level.cpp so
-// Level.cpp focuses purely on gameplay, Z-axis transitions, and rendering.
-const std::vector<std::vector<std::string>>& getBuiltinLevelFloors(int levelNumber);
+using namespace std;
+
+// Author: Nismah
+class LevelData {
+public:
+    static const vector<vector<string>>& getBuiltinLevelFloors(int levelNumber);
+};
 
 #endif

@@ -5,8 +5,9 @@
 #include <filesystem>
 #include <string>
 
-// [SIMPLIFIED] Loads pre-extracted transparent PNG sprites directly instead of
-// slicing and flood-filling JPG sheets on every startup.
+using namespace std;
+
+// Author: Nisma
 class SpriteAssets {
 private:
     sf::Texture wallTexture;
@@ -26,8 +27,7 @@ private:
     bool loaded;
     bool fontLoaded;
 
-    static std::filesystem::path resolveSpritePath(const std::string& filename);
-    static bool loadTextureFile(sf::Texture& target, const std::string& filename);
+    static bool loadTextureFile(sf::Texture& target, const string& filename);
 
 public:
     SpriteAssets();

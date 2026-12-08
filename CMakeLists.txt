@@ -5,10 +5,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(SFML 3 COMPONENTS Graphics Window System REQUIRED)
+find_package(SFML 3 COMPONENTS Audio Graphics Window System REQUIRED)
 
-# [SIMPLIFIED] Added LevelData.cpp (ASCII maps) and Tests.cpp (self-checks)
-# alongside core OOP classes so main.cpp and Level.cpp remain concise.
 add_executable(Gravity_Sokoban
     Gravity_Sokoban/main.cpp
     Gravity_Sokoban/Tests.cpp
@@ -21,6 +19,7 @@ add_executable(Gravity_Sokoban
     Gravity_Sokoban/LevelData.cpp
     Gravity_Sokoban/Level.cpp
     Gravity_Sokoban/SpriteAssets.cpp
+    Gravity_Sokoban/SoundManager.cpp
 )
 
 target_include_directories(Gravity_Sokoban PRIVATE
@@ -28,6 +27,7 @@ target_include_directories(Gravity_Sokoban PRIVATE
 )
 
 target_link_libraries(Gravity_Sokoban PRIVATE
+    SFML::Audio
     SFML::Graphics
     SFML::Window
     SFML::System
@@ -37,8 +37,6 @@ if(MINGW OR CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(Gravity_Sokoban PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# Copy required SFML/MinGW runtime DLLs next to Gravity_Sokoban.exe on Windows
-# so the executable runs directly without manually editing PATH.
 if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL "3.21")
     add_custom_command(TARGET Gravity_Sokoban POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

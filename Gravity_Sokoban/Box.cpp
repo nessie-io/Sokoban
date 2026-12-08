@@ -3,20 +3,7 @@
 #include "Player.h"
 #include <iostream>
 
-// UPDATED BOX IMPLEMENTATION TO ENFORCE SOKOBAN PUSH INTERACTION
-// How & Why:
-// Previously Box::OnInteract() was an empty stub. Now, when a Player steps into
-// a Box, Level sets the player's pendingMoveDirection and calls Box::OnInteract().
-// Box::OnInteract() asks Level::tryPushBox(*this, dir) to validate that the tile
-// behind the box is inside bounds, not a Wall, and not occupied by another Box.
-// This wires the existing BoardObject::OnInteract() polymorphism directly into
-// Sokoban's push mechanics.
-
-// [ITERATION 5 - BOX OBSTACLE STATE HELPERS]
-// Why: Supports Lava destruction (`burned`), Water slip (`wet`), and Bush
-// 3-consecutive-push release (`recordBushPush`) without breaking existing API.
-// How: Initializes obstacle flags to safe defaults and increments bushPushCount
-// only when consecutive pushes share the exact same direction vector.
+// Author: Farooq
 Box::Box()
     : BoardObject(Vector2D(), 0, true, true),
       materialType("wood"),
@@ -35,21 +22,10 @@ Box::Box(const Vector2D& pos, int layer, const std::string& materialType, int we
       bushPushCount(0),
       bushPushDir(0, 0) {}
 
-const std::string& Box::getMaterialType() const {
-    return materialType;
-}
-
-int Box::getWeight() const {
-    return weight;
-}
-
-void Box::setMaterialType(const std::string& newMaterialType) {
-    materialType = newMaterialType;
-}
-
-void Box::setWeight(int newWeight) {
-    weight = newWeight;
-}
+const std::string& Box::getMaterialType() const { return materialType; }
+int Box::getWeight() const { return weight; }
+void Box::setMaterialType(const std::string& newMaterialType) { materialType = newMaterialType; }
+void Box::setWeight(int newWeight) { weight = newWeight; }
 
 bool Box::isBurned() const { return burned; }
 void Box::setBurned(bool isBurnedNow) { burned = isBurnedNow; }
@@ -79,11 +55,10 @@ void Box::resetBushProgress() {
 }
 
 void Box::draw() const {
-    std::cout << "B";
+    std::cout << "$";
 }
 
 void Box::update(Level&) {
-    // Boxes move reactively when pushed via OnInteract().
 }
 
 void Box::OnInteract(Player& player, Level& level) {
