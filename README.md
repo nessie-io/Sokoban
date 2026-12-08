@@ -68,10 +68,6 @@ Headless test mode:
 ./build-win/Gravity_Sokoban.exe --test
 ```
 
-*(Note: If you move the project folder to a new path, delete `build-win/` before re-running so CMake regenerates fresh paths.)*
-
----
-
 ## Project Structure
 ```text
 ├── CMakeLists.txt              # CMake + SFML 3 build configuration
