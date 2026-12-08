@@ -50,7 +50,7 @@ A multi-floor 3D (Z-axis) **Sokoban** puzzle game built in **C++17** and **SFML 
 
 ### Windows PowerShell (Quick Launch)
 ```powershell
-cd "E:\downloads\Gravity_Sokoban"
+cd "F:\sem3\oop\Gravity_Sokoban"
 .\run.bat
 ```
 Run headless self-checks without opening the window:
@@ -60,7 +60,7 @@ Run headless self-checks without opening the window:
 
 ### MSYS2 UCRT64 Shell
 ```bash
-cd /e/downloads/Gravity_Sokoban
+cd /f/sem3/oop/Gravity_Sokoban
 cmake -S . -B build-win -G Ninja && cmake --build build-win && ./build-win/Gravity_Sokoban.exe
 ```
 Headless test mode:
